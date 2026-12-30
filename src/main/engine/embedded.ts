@@ -15,7 +15,7 @@ import {
   LogLevel
 } from './types';
 import { setupEmbeddedEnvironment, DEFAULT_CADDYFILE } from './embedded-setup';
-import { inspectStackLayers } from './stack-inspector';
+import { inspectStackLayers, invalidateStackLayersCache } from './stack-inspector';
 import { classifyEngineError } from './error-classifier';
 
 export class EmbeddedEngine extends BaseEngine {
@@ -240,6 +240,7 @@ export class EmbeddedEngine extends BaseEngine {
       };
 
       frankenPath = await setupEmbeddedEnvironment(this.projectDir, handleLog, handleProgress, this.resourcesDir);
+      invalidateStackLayersCache();
     } catch (e: any) {
       this.isSettingUp = false;
       this.currentStatus = 'error';

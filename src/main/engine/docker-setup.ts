@@ -4,6 +4,7 @@ import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { ProgressCallback, SimpleLogCallback } from './types';
 import { downloadAndExtractZip } from './download';
+import { ensureRequiredPlugins } from './plugin-updater';
 
 const execFileAsync = promisify(execFile);
 
@@ -171,6 +172,8 @@ export async function setupDockerEnvironment(
       onDownloadProgress
     );
   }
+
+  await ensureRequiredPlugins(projectDir, onProgress, onDownloadProgress);
 
   const dbCopy = path.join(sqlitePluginDir, 'db.copy');
   if (fs.existsSync(dbCopy) && !fs.existsSync(dbDest)) {

@@ -13,6 +13,8 @@ export function formatBytes(bytes: number): string {
   return `${value.toFixed(1)} ${units[index]}`;
 }
 
+const DOWNLOAD_IDLE_TIMEOUT_MS = 30000;
+
 export function downloadFile(
   url: string,
   dest: string,
@@ -86,13 +88,18 @@ export function downloadFile(
       response.pipe(fileStream);
       fileStream.on('finish', handleStreamFinish);
       fileStream.on('error', handleStreamError);
+      // Connection lost mid-download: without this the promise never settles
+      response.on('error', (err) => {
+        fileStream.destroy();
+        handleReqError(err);
+      });
     };
 
     const handleReqError = (err: Error) => {
       if (fs.existsSync(dest)) {
         try { fs.unlinkSync(dest); } catch {}
       }
-      reject(err);
+      reject(new Error(`Failed to download ${url}: ${err.message}`));
     };
 
     const requestOptions = {
@@ -106,6 +113,9 @@ export function downloadFile(
       ? https.get(url, requestOptions, handleResponse)
       : http.get(url, requestOptions, handleResponse);
     req.on('error', handleReqError);
+    req.setTimeout(DOWNLOAD_IDLE_TIMEOUT_MS, () => {
+      req.destroy(new Error('the connection timed out'));
+    });
   });
 }
 

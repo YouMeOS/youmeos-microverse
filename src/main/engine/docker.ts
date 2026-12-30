@@ -13,7 +13,7 @@ import {
   EngineErrorInfo
 } from './types';
 import { setupDockerEnvironment } from './docker-setup';
-import { inspectStackLayers } from './stack-inspector';
+import { inspectStackLayers, invalidateStackLayersCache } from './stack-inspector';
 import { classifyEngineError } from './error-classifier';
 
 const execFileAsync = promisify(execFile);
@@ -268,6 +268,7 @@ export class DockerEngine extends BaseEngine {
       };
 
       await setupDockerEnvironment(this.projectDir, handleLog, handleProgress, this.resourcesDir);
+      invalidateStackLayersCache();
     } catch (e: any) {
       this.isSettingUp = false;
       this.isStarting = false;

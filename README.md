@@ -79,7 +79,9 @@ Generates native installers in `dist/`:
 
 ## Plugin & Spark Management
 
-YouMeOS Microverse plugins are managed via Composer and local synchronizers:
+On first start the desktop app downloads WordPress and the required YouMeOS plugins (`xophz-compass` and `xophz-compass-event-horizon`) into the profile, so it needs an internet connection once. Release builds do not bundle these plugins.
+
+In a development checkout, YouMeOS Microverse plugins are managed via Composer and local synchronizers:
 
 ```bash
 # Update all YouMeOS plugins to their latest versions

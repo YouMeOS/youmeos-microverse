@@ -241,6 +241,9 @@ const remediationDescription = computed(() => {
   if (props.errorInfo?.code === 'MISSING_RUNTIME') {
     return 'The Windows Visual C++ runtime redistributable is required for PHP execution. Click below to download the official Microsoft installer.';
   }
+  if (props.errorInfo?.code === 'DOWNLOAD_FAILED') {
+    return 'Connect to the internet, then retry. Setup continues with the files that are still missing.';
+  }
   if (props.errorInfo?.code === 'DOCKER_DAEMON_OFFLINE') {
     return 'Docker daemon is not running. You can switch to the native standalone Embedded Engine with zero container dependencies.';
   }

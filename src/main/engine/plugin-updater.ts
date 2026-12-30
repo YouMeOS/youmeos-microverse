@@ -1,8 +1,8 @@
 import fs from 'fs';
 import path from 'path';
 import AdmZip from 'adm-zip';
-import { LogCallback, LogEntry } from './types';
-import { downloadFile, formatBytes } from './download';
+import { LogCallback, LogEntry, ProgressCallback, SimpleLogCallback } from './types';
+import { downloadAndExtractZip, downloadFile, formatBytes } from './download';
 
 export interface PluginDefinition {
   slug: string;
@@ -10,6 +10,8 @@ export interface PluginDefinition {
   url: string;
   targetType: 'plugin' | 'mu-plugin' | 'theme';
   mainPhpFile?: string;
+  /** YouMeOS cannot load without it, so the engines install it before starting. */
+  required?: boolean;
 }
 
 export interface PluginUpdateDetail {
@@ -49,14 +51,16 @@ export const DEFAULT_PLUGINS: PluginDefinition[] = [
     name: 'My COMPASS Engine',
     url: 'https://github.com/HalloftheGods/xophz-compass/archive/refs/heads/main.zip',
     targetType: 'plugin',
-    mainPhpFile: 'xophz-compass.php'
+    mainPhpFile: 'xophz-compass.php',
+    required: true
   },
   {
     slug: 'xophz-compass-event-horizon',
     name: 'YouMeOS WebTop Portal',
     url: 'https://github.com/HalloftheGods/xophz-compass-event-horizon/archive/refs/heads/main.zip',
     targetType: 'plugin',
-    mainPhpFile: 'xophz-compass-event-horizon.php'
+    mainPhpFile: 'xophz-compass-event-horizon.php',
+    required: true
   },
   {
     slug: 'xophz-magic-hat',
@@ -66,6 +70,62 @@ export const DEFAULT_PLUGINS: PluginDefinition[] = [
     mainPhpFile: 'functions.php'
   }
 ];
+
+function findPackageRoot(extractDir: string, slug: string): string {
+  const dirs = fs.readdirSync(extractDir, { withFileTypes: true }).filter(e => e.isDirectory());
+  // GitHub archives contain a single root directory e.g. "xophz-compass-main"
+  if (dirs.length === 1) return path.join(extractDir, dirs[0].name);
+  // WordPress.org zips contain a folder matching the plugin slug
+  const slugDir = path.join(extractDir, slug);
+  return fs.existsSync(slugDir) ? slugDir : extractDir;
+}
+
+/**
+ * Installs the required plugins that are missing from wp-content/plugins.
+ * Release builds do not bundle them (wp-content/plugins is gitignored), so a clean
+ * profile would otherwise start as plain WordPress. Installed plugins are left
+ * untouched, and nothing is downloaded once they are present. Throws if a plugin
+ * cannot be installed.
+ */
+export async function ensureRequiredPlugins(
+  projectDir: string,
+  onLog: SimpleLogCallback,
+  onDownloadProgress?: ProgressCallback
+): Promise<void> {
+  const pluginsDir = path.join(projectDir, 'wp-content', 'plugins');
+  const tempDir = path.join(projectDir, 'data', 'temp', 'plugin-setup');
+
+  for (const plugin of DEFAULT_PLUGINS) {
+    if (!plugin.required || !plugin.mainPhpFile) continue;
+    const destDir = path.join(pluginsDir, plugin.slug);
+    if (fs.existsSync(path.join(destDir, plugin.mainPhpFile))) continue;
+
+    // Extract aside and move into place, so an interrupted start never leaves half a plugin.
+    const extractDir = path.join(tempDir, plugin.slug);
+    try {
+      fs.rmSync(extractDir, { recursive: true, force: true });
+      await downloadAndExtractZip(
+        plugin.url,
+        path.join(tempDir, `${plugin.slug}.zip`),
+        extractDir,
+        plugin.name,
+        onLog,
+        onDownloadProgress
+      );
+
+      const packageRoot = findPackageRoot(extractDir, plugin.slug);
+      if (!fs.existsSync(path.join(packageRoot, plugin.mainPhpFile))) {
+        throw new Error(`${plugin.name} package is missing ${plugin.mainPhpFile}`);
+      }
+      fs.mkdirSync(pluginsDir, { recursive: true });
+      fs.rmSync(destDir, { recursive: true, force: true });
+      fs.renameSync(packageRoot, destDir);
+      onLog(`${plugin.name} installed.`);
+    } finally {
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    }
+  }
+}
 
 export class PluginUpdater {
   private projectDir: string;
@@ -255,17 +315,7 @@ export class PluginUpdater {
         zip.extractAllTo(tempExtractDir, true);
 
         // Determine correct source folder inside extracted archive
-        let sourceContentDir = tempExtractDir;
-        const extractedEntries = fs.readdirSync(tempExtractDir, { withFileTypes: true });
-        const dirEntries = extractedEntries.filter(e => e.isDirectory());
-
-        if (dirEntries.length === 1) {
-          // GitHub archives contain a single root directory e.g. "xophz-compass-main"
-          sourceContentDir = path.join(tempExtractDir, dirEntries[0].name);
-        } else if (fs.existsSync(path.join(tempExtractDir, plugin.slug))) {
-          // WordPress.org zips contain a folder matching the plugin slug
-          sourceContentDir = path.join(tempExtractDir, plugin.slug);
-        }
+        const sourceContentDir = findPackageRoot(tempExtractDir, plugin.slug);
 
         // Atomic-like update: remove old destination and copy new files
         this.removeDirectoryRecursive(finalDestDir);

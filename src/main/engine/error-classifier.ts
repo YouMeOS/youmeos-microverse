@@ -32,7 +32,20 @@ export function classifyEngineError(options: ClassifyErrorOptions): EngineErrorI
     };
   }
 
-  // 2. Port Collision / Address In Use
+  // 2. Setup download failed (usually offline on first start)
+  if (raw.includes('failed to download')) {
+    return {
+      code: 'DOWNLOAD_FAILED',
+      title: 'Could Not Download YouMeOS',
+      cause: 'The first start downloads WordPress and the YouMeOS plugins, and one of those downloads did not finish. This computer may be offline.',
+      suggestedAction: 'Retry Download',
+      actionType: 'retry',
+      details: 'Check your internet connection, then retry. Later starts reuse these files and do not download them again.',
+      rawError: options.rawError
+    };
+  }
+
+  // 3. Port Collision / Address In Use
   if (
     raw.includes('bind: address already in use') ||
     raw.includes('address already in use') ||
@@ -55,7 +68,7 @@ export function classifyEngineError(options: ClassifyErrorOptions): EngineErrorI
     };
   }
 
-  // 3. Permission Denied / Privileged Port Binding (Linux / macOS setcap or pkexec failure)
+  // 4. Permission Denied / Privileged Port Binding (Linux / macOS setcap or pkexec failure)
   if (
     raw.includes('permission denied') ||
     raw.includes('operation not permitted') ||
@@ -75,7 +88,7 @@ export function classifyEngineError(options: ClassifyErrorOptions): EngineErrorI
     };
   }
 
-  // 4. Docker Daemon Not Running
+  // 5. Docker Daemon Not Running
   if (
     raw.includes('cannot connect to the docker daemon') ||
     raw.includes('docker daemon is not running') ||
@@ -94,7 +107,7 @@ export function classifyEngineError(options: ClassifyErrorOptions): EngineErrorI
     };
   }
 
-  // 5. Database Lock or SQLite Corruption
+  // 6. Database Lock or SQLite Corruption
   if (
     raw.includes('database is locked') ||
     raw.includes('disk i/o error') ||
@@ -113,7 +126,7 @@ export function classifyEngineError(options: ClassifyErrorOptions): EngineErrorI
     };
   }
 
-  // 6. Generic Process Spawn Error
+  // 7. Generic Process Spawn Error
   if (raw.includes('enoent') || raw.includes('spawn') || raw.includes('exec error')) {
     return {
       code: 'SPAWN_ERROR',
@@ -126,7 +139,7 @@ export function classifyEngineError(options: ClassifyErrorOptions): EngineErrorI
     };
   }
 
-  // 7. Fallback Unknown Error
+  // 8. Fallback Unknown Error
   return {
     code: 'UNKNOWN',
     title: 'Engine Startup Error',

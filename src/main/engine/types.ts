@@ -56,6 +56,7 @@ export interface EngineErrorInfo {
     | 'PORT_IN_USE'
     | 'PERMISSION_DENIED'
     | 'MISSING_RUNTIME'
+    | 'DOWNLOAD_FAILED'
     | 'DOCKER_DAEMON_OFFLINE'
     | 'DB_LOCKED'
     | 'SPAWN_ERROR'

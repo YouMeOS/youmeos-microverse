@@ -5,6 +5,7 @@ import { promisify } from 'util';
 import AdmZip from 'adm-zip';
 import { ProgressCallback, SimpleLogCallback } from './types';
 import { downloadFile, downloadAndExtractZip, formatBytes } from './download';
+import { ensureRequiredPlugins } from './plugin-updater';
 
 const execFileAsync = promisify(execFile);
 
@@ -419,6 +420,8 @@ export async function setupEmbeddedEnvironment(
       onDownloadProgress
     );
   }
+
+  await ensureRequiredPlugins(projectDir, onProgress, onDownloadProgress);
 
   const hostDbCopy = path.join(hostSqlitePluginDir, 'db.copy');
   const hostDbDest = path.join(hostWpDir, 'db.php');
